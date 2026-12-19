@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phishing-email-detector"
+version = "1.0.0"
+description = "Colab-free phishing email detection pipeline (TF-IDF + behavioural meta features,5-fold CV, Gradio UI)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Phishing Email Detector contributors" }]
+keywords = ["phishing", "email", "classification", "logistic-regression", "tfidf"]
+dependencies = [
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "scikit-learn>=1.3",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "seaborn>=0.13",
+    "joblib>=1.3",
+    "tqdm>=4.65",
+]
+
+[project.optional-dependencies]
+data = ["kagglehub>=0.2"]
+embed = ["sentence-transformers>=2.6", "transformers>=4.38", "torch>=2.1"]
+ui = ["gradio>=4.0"]
+dev = ["pytest>=7.0", "ruff>=0.4"]
+all = [
+    "kagglehub>=0.2",
+    "sentence-transformers>=2.6",
+    "transformers>=4.38",
+    "torch>=2.1",
+    "gradio>=4.0",
+]
+
+[project.scripts]
+phishing-detector = "phishing_detector.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

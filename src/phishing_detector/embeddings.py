@@ -1,6 +1,6 @@
 """BGE sentence-embedding generation and loading (optional pipeline stage).
 
-Requires the `embed` extra:  pip install -e ".[embed]"
+Requires dependencies declared in pyproject.toml (installed by `uv sync`).
 (torch + sentence-transformers). The rest of the repository works without it —
 training simply skips the BGE feature branch when no embeddings file exists.
 """
@@ -30,8 +30,7 @@ def _require_embed_deps():
         from sentence_transformers import SentenceTransformer  # noqa: F401
     except ImportError as exc:
         raise ImportError(
-            "Embedding dependencies are missing. Install them with:\n"
-            '  pip install -e ".[embed]"'
+            "Embedding dependencies are missing. Run:  uv sync"
         ) from exc
 
 

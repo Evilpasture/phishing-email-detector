@@ -12,7 +12,7 @@ since nothing here requires it.
 
 ```
 phishing-email-detector/
-├── pyproject.toml              # package metadata + deps + extras ([data] [embed] [ui] [all])
+├── pyproject.toml              # package metadata + all dependencies (uv sync)
 ├── src/phishing_detector/
 │   ├── config.py               # ALL paths via env vars — no /content, no Drive
 │   ├── data.py                 # download → clean → normalize (leakage-safe)
@@ -34,27 +34,26 @@ phishing-email-detector/
 
 ```bash
 git clone <this-repo> && cd phishing-email-detector
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[all]"          # or just `pip install -e .` for the core
+uv sync                           # env + every dependency, one command
 
-# 1) Put the data in place (see data/README.md — Drive link or Kaggle)
-#    data/final_normalized_df.csv  +  data/Phishing_Embeddings/*.csv
+# 1) Data — the repo handles it (anonymous Kaggle download; see data/README.md)
+#    → data/final_normalized_df.csv
 
 # 2) Train (CV on both branches → final model → test evaluation → bundle)
-phishing-detector train
+uv run phishing-detector train
 
 # 3) Use it
-phishing-detector predict --text "URGENT! You won $5,000. Click http://claim-prize-now.com"
-phishing-detector serve           # Gradio UI at http://localhost:7860
+uv run phishing-detector predict --text "URGENT! You won $5,000. Click http://claim-prize-now.com"
+uv run phishing-detector serve    # Gradio UI at http://localhost:7860
 ```
 
 Without the pre-computed normalized CSV:
 
 ```bash
-phishing-detector download        # Kaggle (needs `pip install -e ".[data]"`)
-phishing-detector prepare         # clean + feature extraction → final_normalized_df.csv
-phishing-detector embed           # optional BGE-512 stage (needs `.[embed]`)
-phishing-detector train
+uv run phishing-detector download    # Kaggle (anonymous for public datasets)
+uv run phishing-detector prepare     # clean + feature extraction → final_normalized_df.csv
+uv run phishing-detector embed       # optional BGE-512 stage
+uv run phishing-detector train
 ```
 
 If the embeddings file is missing, `train` automatically runs **without** the
@@ -79,7 +78,7 @@ The untouched original is archived at `notebooks/archive/HM_colab_original.ipynb
 | :--- | :--- |
 | `from google.colab import drive` + `drive.mount('/content/drive')` | `config.py` — `data/` & `artifacts/` dirs (env: `PHISHING_DATA_DIR`, `PHISHING_ARTIFACTS_DIR`) |
 | `/content/drive/MyDrive/du_lieu_hoc_may/...` (14 cells) | Path helpers: `config.normalized_csv_path()`, `config.model_bundle_path()`, … |
-| `!pip install -q …` cells | `pyproject.toml` extras: `[data]`, `[embed]`, `[ui]`, `[all]` |
+| `!pip install -q …` cells | declared once in `pyproject.toml`, installed by `uv sync` |
 | kagglehub `/root/.cache/...` fallback path | `data.py:resolve_raw_csv()` — env override → `data/` → lazy kagglehub download |
 | `phishing_detector.py` written *from* a notebook cell | real module: `src/phishing_detector/pipeline.py` |
 | Gradio cell with `drive.mount` + `share=True` | `phishing-detector serve` (share via `--share` / `PHISHING_GRADIO_SHARE=1`) |

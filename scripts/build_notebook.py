@@ -59,7 +59,7 @@ không có gì ở đây *cần* Colab. Toàn bộ logic nằm trong package
 
 **Chuẩn bị (một lần):**
 ```bash
-pip install -e ".[all]"        # từ thư mục gốc của repository
+uv sync                        # từ thư mục gốc của repository
 # Đặt dữ liệu vào data/  (xem data/README.md):
 #   data/final_normalized_df.csv  +  data/Phishing_Embeddings/*.csv
 ```
@@ -75,10 +75,10 @@ qua `phishing_detector.config` (đổi bằng env `PHISHING_DATA_DIR`,
         # ----------------------------------------------------------- setup
         code(
             """
-# Cài đặt package nếu chạy từ notebook (bỏ qua nếu đã `pip install -e .`)
+# Cài đặt package nếu chạy từ notebook (bỏ qua nếu đã cài sẵn)
 import importlib.util, subprocess, sys
 if importlib.util.find_spec("phishing_detector") is None:
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-e", ".."])
+    subprocess.check_call(["uv", "sync"], cwd="..")
 
 from phishing_detector import config, data, features, train, evaluate, pipeline
 
@@ -289,7 +289,7 @@ print(
         code(
             """
 # Nhúng văn bản với BGE-512 (tùy chọn).
-# Cài đặt trước:  pip install -e ".[embed]"   (thay cho `!pip install` ở bản gốc)
+# Cài đặt trước:  uv sync   (phụ thuộc đã có từ pyproject)
 # Bỏ qua hoàn toàn nếu data/Phishing_Embeddings/*.csv đã có sẵn.
 from phishing_detector import embeddings
 
@@ -513,8 +513,8 @@ print(pipeline.predict_email(
         md(orig_md(42)),
         code(
             """
-# Giao diện Gradio — thay cho cell Colab có drive.mount + !pip install gradio
-# Cài trước:  pip install -e ".[ui]"      (muốn link công khai: demo.launch(share=True))
+# Giao diện Gradio — thay cho cell Colab có drive.mount
+# Cài trước:  uv sync      (muốn link công khai: demo.launch(share=True))
 from phishing_detector import app
 
 demo = app.build_ui()

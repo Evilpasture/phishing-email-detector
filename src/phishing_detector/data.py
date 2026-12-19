@@ -34,7 +34,7 @@ def download_dataset(force_download: bool = False) -> Path:
         import kagglehub  # lazy import: optional dependency
     except ImportError as exc:
         raise ImportError(
-            "kagglehub is not installed. Run `pip install kagglehub`, or place "
+            "kagglehub is not installed. Run `uv sync`, or place "
             f"{config.RAW_CSV_NAME} in {config.data_dir()}/ (or set PHISHING_RAW_CSV)."
         ) from exc
 

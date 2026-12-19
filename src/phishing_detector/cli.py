@@ -202,7 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--raw", default=None, help="Path to Phishing_Email.csv.")
     sp.set_defaults(func=_cmd_prepare)
 
-    sp = sub.add_parser("embed", help="Build BGE-512 embeddings (needs .[embed]).")
+    sp = sub.add_parser("embed", help="Build BGE-512 embeddings.")
     sp.add_argument("--out", default=None, help="Output CSV path.")
     sp.add_argument("--model", default=None, help="SentenceTransformer model name.")
     sp.set_defaults(func=_cmd_embed)
@@ -215,7 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sp.set_defaults(func=_cmd_train)
 
-    sp = sub.add_parser("serve", help="Launch the Gradio UI (needs .[ui]).")
+    sp = sub.add_parser("serve", help="Launch the Gradio UI.")
     sp.add_argument("--share", action="store_true", help="Create a public Gradio link.")
     sp.add_argument("--port", type=int, default=None, help="Server port.")
     sp.set_defaults(func=_cmd_serve)

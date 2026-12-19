@@ -27,9 +27,8 @@ Download these into `data/` (and the embeddings sub-folder):
 **Option B — regenerate everything yourself**
 
 ```bash
-pip install -e ".[data]"
-phishing-detector download      # fetches Phishing_Email.csv from Kaggle
-phishing-detector prepare       # cleans + builds final_normalized_df.csv
-pip install -e ".[embed]"
-phishing-detector embed         # builds the BGE-512 embeddings CSV
+uv sync
+uv run phishing-detector download   # fetches Phishing_Email.csv from Kaggle
+uv run phishing-detector prepare    # cleans + builds final_normalized_df.csv
+uv run phishing-detector embed      # builds the BGE-512 embeddings CSV
 ```

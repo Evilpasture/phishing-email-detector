@@ -19,7 +19,7 @@ def build_ui(bundle: dict | None = None):
         import gradio as gr
     except ImportError as exc:
         raise ImportError(
-            'Gradio is not installed. Install it with:  pip install -e ".[ui]"'
+            "Gradio is not installed. Run:  uv sync"
         ) from exc
 
     if bundle is None:

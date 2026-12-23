@@ -15,11 +15,15 @@ import pandas as pd
 from scipy.sparse import csr_matrix, hstack as sp_hstack
 from sklearn.metrics import (
     accuracy_score,
+    auc,
+    average_precision_score,
     confusion_matrix,
     f1_score,
+    precision_recall_curve,
     precision_score,
     recall_score,
     roc_auc_score,
+    roc_curve,
 )
 
 from .features import META_COLS
@@ -167,6 +171,103 @@ def plot_confusion_matrix(report: TestReport, save_path=None):
         p.parent.mkdir(parents=True, exist_ok=True)
         plt.savefig(p, dpi=150)
     return ax
+
+
+def _pa2_matrix(final: FinalModel, idx: np.ndarray):
+    """PA2 features (TF-IDF + 5 meta) for the given rows, using the fitted transforms."""
+    meta = csr_matrix(
+        final.scaler_final.transform(np.log1p(np.maximum(0.0, final.X_meta[idx])))
+    )
+    return sp_hstack([final.vec_final.transform(final.X_text[idx]), meta]).tocsr()
+
+
+def check_fit(final: FinalModel, cv_summary: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Compare PA2 on Train / 5-Fold CV / Test to diagnose over- or underfitting.
+
+    The CV row is included only when `cv_summary` (e.g. `best.combined`) is given.
+    """
+    def score(name: str, idx: np.ndarray) -> dict:
+        X, y = _pa2_matrix(final, idx), final.y[idx]
+        pred = final.final_model.predict(X)
+        prob = final.final_model.predict_proba(X)[:, 1]
+        return {
+            "Tập dữ liệu": name,
+            "F1-Score": f1_score(y, pred, zero_division=0),
+            "ROC-AUC": roc_auc_score(y, prob),
+            "Accuracy": accuracy_score(y, pred),
+            "Precision": precision_score(y, pred, zero_division=0),
+            "Recall": recall_score(y, pred, zero_division=0),
+        }
+
+    rows = [score("Train (80% - sau refit)", final.train_80_idx)]
+    if cv_summary is not None:
+        row = cv_summary[
+            cv_summary["Phương án mô hình"].str.contains("PA2")
+            & cv_summary["Phương pháp đặc trưng"].str.contains("TF-IDF + 5 Meta", regex=False)
+        ].iloc[0]
+        cv = {"Tập dữ liệu": "5-Fold CV (Val Mean)"}
+        for key, col in [
+            ("F1-Score", "Val F1 (Mean ± Std)"),
+            ("ROC-AUC", "Val ROC-AUC"),
+            ("Accuracy", "Val Accuracy"),
+            ("Precision", "Val Precision"),
+            ("Recall", "Val Recall"),
+        ]:
+            cv[key] = float(row[col].split()[0])
+        rows.append(cv)
+    rows.append(score("Test (20% - độc lập)", final.test_20_idx))
+
+    table = pd.DataFrame(rows).round(4)
+    print("=== ĐỐI CHIẾU TRAIN vs CV VALIDATION vs TEST (PA2: Logistic Regression) ===")
+    print(table.to_string(index=False))
+
+    f1 = table["F1-Score"].tolist()
+    f1_train, f1_val = f1[0], f1[1]  # without CV, the second row is Test
+    print(f"\n-> Chênh lệch Train F1 - Test F1 : {f1_train - f1[-1]:+.4f}")
+    if f1_train < 0.85 and f1_val < 0.85:
+        print("Chẩn đoán: Mô hình có dấu hiệu CHƯA HỌC ĐỦ (Underfitting).")
+    elif f1_train - f1_val > 0.03:
+        print("Chẩn đoán: Mô hình có dấu hiệu HỌC VẸT nhẹ/vừa (Overfitting) trên tập Train.")
+    else:
+        print("Chẩn đoán: Mô hình KHỚP TỐT (Good Fit).")
+    return table
+
+
+def plot_roc_pr(final: FinalModel, save_path=None):
+    """ROC and Precision-Recall curves on the test split: baseline vs PA2."""
+    import matplotlib.pyplot as plt
+
+    X, y = _pa2_matrix(final, final.test_20_idx), final.y[final.test_20_idx]
+    models = [
+        ("PA1: Baseline (Luôn đoán Phishing)", final.baseline_model, "--", "gray"),
+        ("PA2: Logistic Regression (Chốt)", final.final_model, "-", "#1f77b4"),
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+    for name, model, ls, color in models:
+        prob = model.predict_proba(X)[:, 1]
+        fpr, tpr, _ = roc_curve(y, prob)
+        axes[0].plot(fpr, tpr, ls, color=color, lw=2, label=f"{name} (AUC = {auc(fpr, tpr):.4f})")
+        prec, rec, _ = precision_recall_curve(y, prob)
+        ap = average_precision_score(y, prob)
+        axes[1].plot(rec, prec, ls, color=color, lw=2, label=f"{name} (AP = {ap:.4f})")
+
+    axes[0].set_title("A. Đường cong ROC trên tập Test", fontweight="bold")
+    axes[0].set_xlabel("False Positive Rate")
+    axes[0].set_ylabel("True Positive Rate (Recall)")
+    axes[1].set_title("B. Đường cong Precision-Recall trên tập Test", fontweight="bold")
+    axes[1].set_xlabel("Recall")
+    axes[1].set_ylabel("Precision")
+    for ax, loc in zip(axes, ["lower right", "lower left"]):
+        ax.legend(loc=loc)
+        ax.grid(alpha=0.3)
+    fig.tight_layout()
+    if save_path is not None:
+        from pathlib import Path
+
+        p = Path(save_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(p, dpi=150)
+    return axes
 
 
 def error_analysis(final: FinalModel, report: TestReport) -> None:

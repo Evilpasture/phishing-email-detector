@@ -19,7 +19,7 @@ phishing-email-detector/
 │   ├── features.py             # 5 behavioural regex features (single source of truth)
 │   ├── embeddings.py           # optional BGE-512 chunked embedding stage
 │   ├── train.py                # locked 80/20 split, 5-Fold CV (2 branches), final fit
-│   ├── evaluate.py             # test metrics, error analysis, near-duplicate audit
+│   ├── evaluate.py             # test metrics, fit check, ROC/PR, error analysis, near-duplicate audit
 │   ├── pipeline.py             # joblib bundle save/load + predict_email()
 │   ├── app.py                  # Gradio UI (replaces the Colab demo cell)
 │   └── cli.py                  # phishing-detector download|prepare|embed|train|serve|predict
@@ -32,14 +32,22 @@ phishing-email-detector/
 
 ## Quick start
 
+Needs Python 3.10+ and [uv](https://docs.astral.sh/uv/).
+
 ```bash
-git clone <this-repo> && cd phishing-email-detector
-uv sync                           # env + every dependency, one command
+git clone https://github.com/Evilpasture/phishing-email-detector
+cd phishing-email-detector
+uv sync                           # env + every dependency
 
-# 1) Data — the repo handles it (anonymous Kaggle download; see data/README.md)
-#    → data/final_normalized_df.csv
+# 1) Data: pick ONE of the two options
+#    a. ready-made CSVs and embeddings from the shared Drive folder
+uvx gdown --folder https://drive.google.com/drive/folders/1FpCvL3ZQTDRqhLOkeDD9dhDXts5gLK2b -O data
+#    b. rebuild from Kaggle
+uv run phishing-detector download
+uv run phishing-detector prepare     # clean + features -> data/final_normalized_df.csv
+uv run phishing-detector embed       # optional BGE-512 stage (GPU recommended)
 
-# 2) Train (CV on both branches → final model → test evaluation → bundle)
+# 2) Train (CV on both branches -> final model -> test evaluation -> bundle)
 uv run phishing-detector train
 
 # 3) Use it
@@ -47,19 +55,17 @@ uv run phishing-detector predict --text "URGENT! You won $5,000. Click http://cl
 uv run phishing-detector serve    # Gradio UI at http://localhost:7860
 ```
 
-Without the pre-computed normalized CSV:
-
-```bash
-uv run phishing-detector download    # Kaggle (anonymous for public datasets)
-uv run phishing-detector prepare     # clean + feature extraction → final_normalized_df.csv
-uv run phishing-detector embed       # optional BGE-512 stage
-uv run phishing-detector train
-```
+`train` overwrites the two model files tracked in `artifacts/`. Run
+`git restore artifacts` afterwards if you want to keep the committed ones.
 
 If the embeddings file is missing, `train` automatically runs **without** the
 BGE-512 feature rows (Binary / TF-IDF branches only) and says so.
 
 ## Notebook
+
+```bash
+uv run --with jupyter jupyter lab notebooks/01_phishing_analysis.ipynb
+```
 
 `notebooks/01_phishing_analysis.ipynb` mirrors the original cell-by-cell
 (EDA → cleaning → features → embeddings → CV → final training → evaluation →
@@ -70,7 +76,10 @@ serialization → UI) but:
 * reads/writes only repo-relative paths (`data/`, `artifacts/`),
 * has no `!pip`, no `drive.mount`, no `google.colab`, no `/content`.
 
-The untouched original is archived at `notebooks/archive/HM_colab_original.ipynb`.
+The current Colab notebook is kept at `notebooks/archive/HM_colab_original.ipynb`;
+[`notebooks/archive/README.md`](notebooks/archive/README.md) explains how to run it in Colab.
+After exporting a new version to that path, rebuild the portable notebook with
+`uv run --with nbformat python scripts/build_notebook.py`.
 
 ## What was decoupled
 

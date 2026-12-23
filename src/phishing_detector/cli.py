@@ -49,7 +49,14 @@ def _cmd_embed(args: argparse.Namespace) -> int:
 def _run_full_training(with_eval: bool = True) -> int:
     """Shared by `train` — CV on both branches, final fit, evaluation, save."""
     from . import config, data, embeddings, pipeline, train
-    from .evaluate import error_analysis, evaluate_test, leakage_check, plot_confusion_matrix
+    from .evaluate import (
+        check_fit,
+        error_analysis,
+        evaluate_test,
+        leakage_check,
+        plot_confusion_matrix,
+        plot_roc_pr,
+    )
 
     config.ensure_dirs()
     df = data.load_normalized()
@@ -118,6 +125,8 @@ def _run_full_training(with_eval: bool = True) -> int:
     report = None
     if with_eval:
         print("\n========== ĐÁNH GIÁ TRÊN TẬP TEST 20% ==========")
+        check_fit(final, cv_summary=best.combined)
+
         report = evaluate_test(final, cv_summary=best.combined)
         import matplotlib
 
@@ -127,6 +136,7 @@ def _run_full_training(with_eval: bool = True) -> int:
         plot_confusion_matrix(
             report, save_path=config.artifacts_dir() / "figures" / "confusion_matrix.png"
         )
+        plot_roc_pr(final, save_path=config.artifacts_dir() / "figures" / "roc_pr.png")
         plt.close("all")
 
         print("\n========== PHÂN TÍCH LỖI ==========")

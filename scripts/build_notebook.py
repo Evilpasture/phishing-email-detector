@@ -39,12 +39,14 @@ def code(source: str):
 def build() -> None:
     original = json.loads(ORIGINAL.read_text(encoding="utf-8"))
 
-    # sanity: the archived original must match what we analysed
-    assert len(original["cells"]) == 44, f"unexpected cell count: {len(original['cells'])}"
+    # Look cells up by their Colab cell id, so that inserting or moving cells in
+    # Colab does not silently pull the wrong text into the rebuilt notebook.
+    by_id = {c["metadata"].get("id"): c for c in original["cells"]}
 
-    def orig_md(i: int) -> str:
-        assert original["cells"][i]["cell_type"] == "markdown", i
-        return "".join(original["cells"][i]["source"])
+    def orig_md(cell_id: str) -> str:
+        cell = by_id[cell_id]
+        assert cell["cell_type"] == "markdown", cell_id
+        return "".join(cell["source"])
 
     # ------------------------------------------------------------------ intro
     cells = [
@@ -52,7 +54,7 @@ def build() -> None:
             """
 # Phishing Email Detector — Notebook di động (không phụ thuộc Google Colab)
 
-Notebook này là bản **xây dựng lại từ `HM.ipynb` gốc** để chạy được ở mọi
+Notebook này là bản **xây dựng lại từ notebook Colab gốc** để chạy được ở mọi
 nơi: máy cá nhân, server, Docker, VS Code, Jupyter thường — hoặc Colab, vì
 không có gì ở đây *cần* Colab. Toàn bộ logic nằm trong package
 `phishing_detector`; notebook chỉ điều phối và trực quan hóa.
@@ -70,15 +72,31 @@ qua `phishing_detector.config` (đổi bằng env `PHISHING_DATA_DIR`,
 `PHISHING_ARTIFACTS_DIR`).
 """
         ),
-        md(orig_md(0)),  # mốc dự báo / loại bỏ rò rỉ / thước đo
-        md(orig_md(1)),  # KHÁM PHÁ DỮ LIỆU
+        md(orig_md("JJKwU3NSOuTo")),  # mốc dự báo / loại bỏ rò rỉ / thước đo
+        md(
+            """
+## 2. Nguồn dữ liệu
+
+Kaggle *Phishing Emails*: https://www.kaggle.com/datasets/subhajournal/phishingemails
+
+Đơn vị quan sát: mỗi dòng là một email (`Email Text`) kèm nhãn `Email Type`
+(`Safe Email` / `Phishing Email`). Bản thô có 18,650 dòng; sau khi làm sạch còn 17,535 dòng.
+"""
+        ),
+        md(orig_md("7aZXJqm8Xx15")),  # KHÁM PHÁ DỮ LIỆU
         # ----------------------------------------------------------- setup
         code(
             """
 # Cài đặt package nếu chạy từ notebook (bỏ qua nếu đã cài sẵn)
-import importlib.util, subprocess, sys
+import importlib.util, os, subprocess, sys
+from pathlib import Path
+
+# Jupyter khởi động trong notebooks/; chuyển về gốc repo để data/ và artifacts/ đúng chỗ
+ROOT = next((p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists()), None)
+if ROOT is not None:
+    os.chdir(ROOT)
 if importlib.util.find_spec("phishing_detector") is None:
-    subprocess.check_call(["uv", "sync"], cwd="..")
+    subprocess.check_call(["uv", "sync"])
 
 from phishing_detector import config, data, features, train, evaluate, pipeline
 
@@ -221,7 +239,7 @@ if (final_normalized_df["html_count"] > 0).any():
 """
         ),
         # ------------------------------------------------------------- EDA
-        md(orig_md(9)),
+        md(orig_md("I6xFFXuouO_8")),
         code(
             """
 # Biểu đồ so sánh đặc trưng (đọc từ data/ thay vì Drive)
@@ -283,9 +301,9 @@ print(
 )
 """
         ),
-        md(orig_md(11)),
+        md(orig_md("lTSgcxuswunk")),
         # ------------------------------------------------------- embeddings
-        md(orig_md(12)),
+        md(orig_md("JFRv8j6JJo1T")),
         code(
             """
 # Nhúng văn bản với BGE-512 (tùy chọn).
@@ -306,7 +324,7 @@ except FileNotFoundError as exc:
         ),
         # ------------------------------------------- load/save files (Drive)
         md("#Mở file đã lưu trong `data/` (thay cho Google Drive)"),
-        md(orig_md(16)),
+        md(orig_md("_ymcaOceByM4")),
         code(
             """
 # Khôi phục/lưu final_normalized_df.csv trong data/ (thay cho drive.mount)
@@ -327,7 +345,7 @@ print(
 )
 """
         ),
-        md(orig_md(18)),
+        md(orig_md("_kp2cFwIB3TF")),
         code(
             """
 # Mở file nhúng (nếu có) — đường dẫn data/ thay cho Drive
@@ -341,7 +359,7 @@ else:
 """
         ),
         # ------------------------------------------------------------- CV
-        md(orig_md(20)),
+        md(orig_md("pLg9xQFCB6T8")),
         code(
             """
 # Chia phân tầng 80% Train / 20% Test — khóa chặt test_20_idx (random_state=42)
@@ -359,7 +377,7 @@ print("=== Tỷ lệ nhãn trên 80% Train (Chưa chạm Test) ===")
 print(df_all.iloc[train_80_idx]["Email Type"].value_counts(normalize=True).round(4))
 """
         ),
-        md(orig_md(22)),
+        md(orig_md("TukEtPzHLM5n")),
         code(
             """
 # NHÁNH 1: 5-Fold CV thuần Text (Binary / TF-IDF / BGE-512) — logic trong package
@@ -369,7 +387,8 @@ print("=== TẤT CẢ KẾT QUẢ 5-FOLD CV — NHÁNH 1 (TEXT) ===")
 display(cv1.summary.drop(columns=["_f1_sort", "_full_params"]))
 """
         ),
-        md(orig_md(24)),
+        md(orig_md("FlOmc6huLQ6-")),
+        md(orig_md("3_4emrk5r9ty")),
         code(
             """
 # Chuẩn hóa 5 cột metadata (log1p + MinMaxScaler) — chỉ fit trên fold train
@@ -396,12 +415,14 @@ assert (X_meta_train_norm >= 0).all() and not np.isnan(X_meta_train_norm).any(),
 print("Xác nhận: Toàn bộ giá trị >= 0, nằm gọn trong [0, 1].")
 """
         ),
+        md(orig_md("8rharVagsC4c")),
         code(
             """
 # NHÁNH 2: 5-Fold CV Text + 5 Meta — logic trong package
 cv2 = train.run_branch2(df_all, X_meta, X_embeddings, train_80_idx, y)
 """
         ),
+        md(orig_md("Q-5TI00_sIyU")),
         code(
             """
 # In toàn bộ kết quả CV của Nhánh 2
@@ -409,6 +430,7 @@ print("=== TẤT CẢ KẾT QUẢ 5-FOLD CV — NHÁNH 2 (TEXT + 5 META) ===")
 display(cv2.summary.drop(columns=["_f1_sort", "_full_params"]))
 """
         ),
+        md(orig_md("PxGFwJ9GstIN")),
         code(
             """
 # Top 5 mô hình tốt nhất (cả 2 nhánh) & chốt 1 mô hình cuối cùng
@@ -428,15 +450,25 @@ print(
 )
 """
         ),
-        md(orig_md(29)),
+        md(orig_md("GVZnZQUCqf8U")),
         # --------------------------------------------------- final training
-        md(orig_md(30)),
+        md(orig_md("AdLjoKp2LUFI")),
         code(
             """
 # Huấn luyện 3 phương án trên 80% Train (PA2 là mô hình chốt)
 final = train.train_final(df_all, best)
 """
         ),
+        md(orig_md("1372Ktk7o3g4")),
+        md(orig_md("ueuH8DxGubJM")),
+        code(
+            """
+# So sánh Train / 5-Fold CV / Test để chẩn đoán overfitting / underfitting
+fit_table = evaluate.check_fit(final, cv_summary=best.combined)
+"""
+        ),
+        md(orig_md("AlxpQtK6v9g3")),
+        md(orig_md("D6AESDdmvpsq")),
         code(
             """
 # Đánh giá trên 20% tập Test độc lập + ma trận nhầm lẫn
@@ -450,21 +482,30 @@ plt.show()
         ),
         code(
             """
+# Đường cong ROC và Precision-Recall: PA2 so với Baseline
+evaluate.plot_roc_pr(final)
+plt.show()
+"""
+        ),
+        md(orig_md("8HrtcSJBp7TS")),
+        md(orig_md("d-VTIEzgfvwg")),
+        code(
+            """
 # Phân tích lỗi theo nhóm tín hiệu meta & độ dài văn bản
 evaluate.error_analysis(final, report)
 """
         ),
-        md(orig_md(34)),
+        md(orig_md("ZCTEPhpZoPIb")),
         code(
             """
 # Kiểm tra rò rỉ trùng lặp gần giống (Cosine >= 0.90 giữa Test và Train)
 leak_stats = evaluate.leakage_check(final, report)
 """
         ),
-        md(orig_md(36)),
-        md(orig_md(37)),
+        md(orig_md("Yr-e-8BHRxsX")),
+        md(orig_md("RwI7JHvOrKa5")),
         # ------------------------------------------------------ serialization
-        md(orig_md(38)),
+        md("# Lưu trữ và Dự đoán trên dữ liệu mới"),
         code(
             """
 # Đóng gói pipeline chốt (Vectorizer + Scaler + LogisticRegression) bằng joblib
@@ -476,27 +517,11 @@ pipeline.quick_demo(bundle)
 """
         ),
         md(
-            orig_md(40)
-            .replace(
-                "lưu cố định trên Google Drive tại:\n"
-                "- **Đường dẫn:** `/content/drive/MyDrive/du_lieu_hoc_may/"
-                "phishing_lr_tfidf_meta_pipeline.joblib`",
-                "lưu cố định trong thư mục `artifacts/` của repository:\n"
-                "- **Đường dẫn:** `artifacts/phishing_lr_tfidf_meta_pipeline.joblib` "
-                "(đổi bằng env `PHISHING_MODEL_PATH`)",
-            )
-            .replace(
-                "1. Kết nối Google Drive (`drive.mount('/content/drive')`) và nạp file bằng "
-                "`bundle = joblib.load(model_path)`.",
-                "1. Nạp file bằng `bundle = phishing_detector.pipeline.load_bundle()` "
-                "(hoặc `joblib.load('artifacts/phishing_lr_tfidf_meta_pipeline.joblib')`).",
-            )
-            .replace(
-                "bundle = joblib.load('/content/drive/MyDrive/du_lieu_hoc_may/"
-                "phishing_lr_tfidf_meta_pipeline.joblib')",
-                "from phishing_detector import pipeline\n"
-                "bundle = pipeline.load_bundle()  # đọc từ artifacts/",
-            )
+            """
+Pipeline (Vectorizer + Scaler + LogisticRegression) được lưu tại
+`artifacts/phishing_lr_tfidf_meta_pipeline.joblib` (đổi bằng env `PHISHING_MODEL_PATH`).
+Nạp lại bằng `phishing_detector.pipeline.load_bundle()`.
+"""
         ),
         code(
             """
@@ -510,7 +535,7 @@ print(pipeline.predict_email(
 """
         ),
         # -------------------------------------------------------------- UI
-        md(orig_md(42)),
+        md(orig_md("1udcrLCKdW2k")),
         code(
             """
 # Giao diện Gradio — thay cho cell Colab có drive.mount
